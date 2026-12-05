@@ -43,7 +43,11 @@ describe("hotkey guard while typing", () => {
     await input.waitForDisplayed();
     await input.click();
 
-    await input.clearValue();
+    // clearValue 走 Element Clear：chromedriver 对齐语义以 blur 收尾 → TopicHeader 的
+    // onblur=commit 立刻关编辑态、移除 input（后续句柄必 stale），且不派发 input 事件，
+    // bind:value 拿不到清空。改走真实用户路径：全选 + 退格（input 事件齐全，编辑态不关）。
+    await browser.keys(["Control", "a"]);
+    await browser.keys(["Backspace"]);
     await input.addValue("e2e-topic");
     await browser.keys(["Enter"]); // 输入框自己吞掉 Enter 并提交
 
