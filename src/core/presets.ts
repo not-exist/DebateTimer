@@ -127,22 +127,20 @@ const fourSpeakerUniv: FlowTemplate = {
   ],
 };
 
-// 注意：这套时长来自搜索摘要，原始 .doc（山科大研究生院）未能抓取成功，数字待现场复核。
 const fourSpeakerShort: FlowTemplate = {
   id: "four-speaker-short",
-  name: "四辩制（精简版，时长待复核）",
+  name: "四辩制（精简版）",
   builtin: true,
   stages: [
     stage({ id: "s-1", name: "正方一辩立论", side: "pro", speaker: "一辩", timing: single(min(3)) }),
     stage({ id: "s-2", name: "反方一辩立论", side: "con", speaker: "一辩", timing: single(min(3)) }),
-    stage({ id: "s-3", name: "正方二辩驳立论", side: "pro", speaker: "二辩", timing: single(min(2)) }),
-    stage({ id: "s-4", name: "反方二辩驳立论", side: "con", speaker: "二辩", timing: single(min(2)) }),
-    // 单边计时：只计提问方，被盘问方不计
-    stage({ id: "s-5", name: "质辩盘问（正方）", side: "pro", speaker: "三辩", timing: single(min(1, 30)) }),
-    stage({ id: "s-6", name: "质辩盘问（反方）", side: "con", speaker: "三辩", timing: single(min(1, 30)) }),
-    stage({ id: "s-7", name: "自由辩论", side: "neutral", timing: freeDebate(min(4), "pro") }),
-    stage({ id: "s-8", name: "反方四辩总结", side: "con", speaker: "四辩", timing: single(min(3)) }),
-    stage({ id: "s-9", name: "正方四辩总结", side: "pro", speaker: "四辩", timing: single(min(3)) }),
+    stage({ id: "s-3", name: "正方二辩驳论", side: "pro", speaker: "二辩", timing: single(min(2)) }),
+    stage({ id: "s-4", name: "反方二辩驳论", side: "con", speaker: "二辩", timing: single(min(2)) }),
+    stage({ id: "s-5", name: "正方三辩质询", side: "pro", speaker: "三辩", timing: single(min(2)) }),
+    stage({ id: "s-6", name: "反方三辩质询", side: "con", speaker: "三辩", timing: single(min(2)) }),
+    stage({ id: "s-7", name: "自由辩论", side: "neutral", timing: freeDebate(min(6), "pro") }),
+    stage({ id: "s-8", name: "正方四辩结辩", side: "pro", speaker: "四辩", timing: single(min(2)) }),
+    stage({ id: "s-9", name: "反方四辩结辩", side: "con", speaker: "四辩", timing: single(min(2)) }),
   ],
 };
 

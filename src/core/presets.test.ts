@@ -39,6 +39,29 @@ describe("内置赛制", () => {
     }
   });
 
+  it("四辩制精简版符合四人五阶段流程", () => {
+    const t = findPreset("four-speaker-short")!;
+    expect(t.name).toBe("四辩制（精简版）");
+    expect(t.stages.map((s) => [s.name, s.speaker, stageTotalSec(s)])).toEqual([
+      ["正方一辩立论", "一辩", 180],
+      ["反方一辩立论", "一辩", 180],
+      ["正方二辩驳论", "二辩", 120],
+      ["反方二辩驳论", "二辩", 120],
+      ["正方三辩质询", "三辩", 120],
+      ["反方三辩质询", "三辩", 120],
+      ["自由辩论", undefined, 720],
+      ["正方四辩结辩", "四辩", 120],
+      ["反方四辩结辩", "四辩", 120],
+    ]);
+
+    const free = t.stages[6].timing;
+    expect(free.kind).toBe("alternating");
+    if (free.kind === "alternating") {
+      expect(free.perSideSec).toBe(360);
+      expect(free.firstSide).toBe("pro");
+    }
+  });
+
   it("奥瑞冈每个环节都有三级铃（一声 / 两声 / 三声）", () => {
     const oregon = PRESETS.find((p) => p.id === "oregon-544")!;
     for (const s of oregon.stages) {
