@@ -60,7 +60,7 @@ describe("background preference", () => {
     await dialog.$('[data-background-id="奶龙娘-动态壁纸.html"]').click();
     expect(await persistedBackground()).toBe("奶龙娘-动态壁纸.html");
 
-    const iframe = $('[data-background-id="奶龙娘-动态壁纸.html"]');
+    const iframe = $('iframe[data-background-id="奶龙娘-动态壁纸.html"]');
     await expect(iframe).toBeDisplayed();
     expect(await iframe.getTagName()).toBe("iframe");
     expect(await iframe.getAttribute("data-background-kind")).toBe("html");
