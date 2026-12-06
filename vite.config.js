@@ -9,8 +9,8 @@ import process from "node:process";
 const host = process.env.TAURI_DEV_HOST;
 
 /**
- * 扫描 static/backgrounds/ 下所有 jpg/png，生成虚拟模块 `virtual:backgrounds`
- * （导出 BACKGROUNDS: { id, name, src }[]，id 为含扩展名的文件名）。
+ * 扫描 static/backgrounds/ 下所有图片和 HTML，生成虚拟模块 `virtual:backgrounds`
+ * （导出 BACKGROUNDS: { id, name, src, kind }[]，id 为含扩展名的文件名）。
  * 开发者往目录里放图片文件即可在设置面板选择，无需改代码；
  * 打包版需重新构建才会包含新增图片。
  *
@@ -33,17 +33,18 @@ function backgroundsManifest() {
       const dir = resolve(root, "static/backgrounds");
       const files = existsSync(dir)
         ? readdirSync(dir)
-            .filter((f) => /\.(jpe?g|png)$/i.test(f))
+            .filter((f) => /\.(jpe?g|png|html)$/i.test(f))
             .sort()
         : [];
       const backgrounds = files.map((file) => ({
         id: file,
-        name: file.replace(/\.(jpe?g|png)$/i, ""),
+        name: file.replace(/\.(jpe?g|png|html)$/i, ""),
         src: `/backgrounds/${encodeURIComponent(file)}`,
+        kind: /\.html$/i.test(file) ? "html" : "image",
       }));
       return `export const BACKGROUNDS = ${JSON.stringify(backgrounds)};`;
     },
-    // dev 下目录内增删图片时让虚拟模块失效并整页刷新。
+    // dev 下目录内增删资源时让虚拟模块失效并整页刷新。
     // 注意不能用 addWatchFile(目录)：dev 的 import-analysis 会把 watch
     // 文件当 import 解析，目录解析不了会直接报错。
     configureServer(server) {
