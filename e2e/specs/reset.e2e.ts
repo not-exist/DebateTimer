@@ -42,7 +42,10 @@ describe("full-flow reset", () => {
     const input = $("input");
     await input.waitForDisplayed();
     await input.click();
-    await input.clearValue();
+    // 同 hotkeys.e2e.ts：clearValue 以 blur 收尾会关编辑态并移除元素（且无 input 事件），
+    // 改用全选 + 退格清空：编辑态保持打开、bind:value 同步为 ""。
+    await browser.keys(["Control", "a"]);
+    await browser.keys(["Backspace"]);
     await input.addValue("e2e-topic");
     await browser.keys(["Enter"]); // 输入框吞掉 Enter 并提交
     await expect($("input")).not.toExist();
