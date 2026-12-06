@@ -16,10 +16,12 @@ name = "tauri_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = [] }
+# npm 侧（@tauri-apps/api / @tauri-apps/cli）与 Rust 侧必须保持同 major/minor，
+# 否则 tauri build 报 "Found version mismatched Tauri packages"。两边需同步升级。
+tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2"
 tauri-plugin-clipboard-manager = "2"
 serde = { version = "1", features = ["derive"] }
@@ -29,11 +31,10 @@ serde_json = "1"
 # plugin used by @wdio/tauri-service (browser.tauri, window-state polling).
 # Never present in release builds.
 [target.'cfg(debug_assertions)'.dependencies]
-# Git-pinned at webdriverio/desktop-mobile#687: tauri 2.12 moved to
-# webview2-com 0.39 (semver-incompatible) and the 1.4.0 registry release
-# stops compiling on Windows against it. Revert to "1" once a release
-# newer than 1.4.0 lands on crates.io.
-tauri-plugin-wdio-webdriver = { git = "https://github.com/webdriverio/desktop-mobile", rev = "e4bdb66ec5b1d96b7fd766d70370a8e8361e0459" }
+# 2.0.0-next.1 是首个配套 tauri 2.13 的发行版（webview2-com 0.39、windows 0.62、
+# webkit2gtk 3 / gtk 0.19，均与 tauri 2.13 一致）。1.x 仍依赖 webkit2gtk 2 /
+# gtk 0.18，其 webkit2gtk-sys 2 与 3 同名 links = "web_kit2"，cargo 解析直接报错。
+tauri-plugin-wdio-webdriver = "2.0.0-next.1"
 tauri-plugin-wdio = "1"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
