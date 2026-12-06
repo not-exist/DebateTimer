@@ -72,8 +72,10 @@ export interface BackgroundOption {
   id: string;
   /** 设置面板按钮文案 */
   name: string;
-  /** 图片 URL，指向 static/ 下的绝对路径 */
+  /** 资源 URL，指向 static/ 下的绝对路径 */
   src: string;
+  /** 背景资源类型：静态图片或可执行的内置 HTML 动画 */
+  kind: "image" | "html";
 }
 
 export interface Preferences {

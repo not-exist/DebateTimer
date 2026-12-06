@@ -305,12 +305,16 @@
               class="{btn} {config.preferences.background === b.id
                 ? 'border-accent text-accent'
                 : ''}"
+              data-background-id={b.id}
+              data-background-kind={b.kind}
+              title={b.kind === "html" ? "动态 HTML 壁纸" : undefined}
+              aria-label={b.kind === "html" ? `${b.name}（动态）` : b.name}
               onclick={() => {
                 config.preferences.background = b.id;
                 config.save();
               }}
             >
-              {b.name}
+              {b.name}{b.kind === "html" ? "（动态）" : ""}
             </button>
           {/each}
         </div>

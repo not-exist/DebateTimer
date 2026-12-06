@@ -17,3 +17,6 @@ static/fonts/OFL.txt
 # CI 工作流 YAML 是 GitHub 模板产物(自动生成、自带缩进风格),不应被 Prettier 重排。
 # 否则 prettier --check . 会拿模板文件的原始格式当差异,导致 format:check 假失败。
 .github/workflows/
+
+# Keep the bundled wallpaper source byte-for-byte as provided.
+static/backgrounds/奶龙娘-动态壁纸.html

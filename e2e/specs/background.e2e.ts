@@ -1,7 +1,7 @@
 import { clearPersistedState, wake } from "../support/app.ts";
 
 /**
- * 背景偏好：设置面板里选择内置背景并持久化（localStorage，见 src/core/storage.ts）。
+ * 背景偏好：设置面板里选择内置图片或 HTML 壁纸并持久化（localStorage，见 src/core/storage.ts）。
  * 默认「无背景」；「无背景」按钮文本刻意避开面板 header 的「关闭」，e2e 探针不撞车。
  */
 describe("background preference", () => {
@@ -39,6 +39,8 @@ describe("background preference", () => {
     await dialog.$("button=背景一").click();
     // 背景清单由构建时扫描 static/backgrounds 生成，id = 含扩展名的文件名
     expect(await persistedBackground()).toBe("背景一.jpg");
+    await expect($('[data-background-id="背景一.jpg"]')).toBeDisplayed();
+    expect(await $('[data-background-id="背景一.jpg"]').getTagName()).toBe("img");
 
     await dialog.$("button=关闭").click();
     await browser.refresh();
@@ -51,6 +53,40 @@ describe("background preference", () => {
     expect(await reopened.$("button=无背景").getAttribute("class")).not.toContain(
       "border-accent text-accent",
     );
+  });
+
+  it("bundled HTML wallpaper renders in a sandboxed iframe and persists", async () => {
+    const dialog = await openSettings();
+    await dialog.$('[data-background-id="奶龙娘-动态壁纸.html"]').click();
+    expect(await persistedBackground()).toBe("奶龙娘-动态壁纸.html");
+
+    const iframe = $('iframe[data-background-id="奶龙娘-动态壁纸.html"]');
+    await expect(iframe).toBeDisplayed();
+    expect(await iframe.getTagName()).toBe("iframe");
+    expect(await iframe.getAttribute("data-background-kind")).toBe("html");
+    expect(await iframe.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(decodeURIComponent(await iframe.getAttribute("src"))).toContain(
+      "/backgrounds/奶龙娘-动态壁纸.html",
+    );
+    expect(
+      await browser.execute(() => {
+        const element = document.querySelector<HTMLIFrameElement>(
+          'iframe[data-background-id="奶龙娘-动态壁纸.html"]',
+        );
+        return element ? getComputedStyle(element).pointerEvents : "missing";
+      }),
+    ).toBe("none");
+
+    await dialog.$("button=关闭").click();
+    await browser.refresh();
+    const reopened = await openSettings();
+    expect(
+      await reopened.$('[data-background-id="奶龙娘-动态壁纸.html"]').getAttribute("class"),
+    ).toContain("border-accent text-accent");
+
+    await reopened.$("button=无背景").click();
+    expect(await persistedBackground()).toBe("off");
+    expect(await iframe.isExisting()).toBe(false);
   });
 
   it("defaults to no background and switching back persists", async () => {
