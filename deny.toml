@@ -47,5 +47,8 @@ wildcards = "allow"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# e2e 用的 WebDriver 插件钉在 git rev 上（见 src-tauri/Cargo.toml 的注释）。
-allow-git = ["https://github.com/webdriverio/desktop-mobile"]
+# 当前依赖图里没有 git 来源的 crate（wdio 插件已改为从 crates.io 发布），
+# 保留空列表即可：以后真引入 git 依赖时 cargo-deny 会以 unknown-git 报错提醒。
+# 注意不要留「匹配不到任何 crate」的条目，否则每次审计都会多一条
+# warning[unmatched-source]，把真正的告警淹掉。
+allow-git = []
