@@ -35,7 +35,7 @@ serde_json = "1"
 # webkit2gtk 3 / gtk 0.19，均与 tauri 2.13 一致）。1.x 仍依赖 webkit2gtk 2 /
 # gtk 0.18，其 webkit2gtk-sys 2 与 3 同名 links = "web_kit2"，cargo 解析直接报错。
 tauri-plugin-wdio-webdriver = "2.0.0-next.1"
-tauri-plugin-wdio = "1"
+tauri-plugin-wdio = "2"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
