@@ -19,7 +19,7 @@ describe("hotkey guard while typing", () => {
 
   it("space with focus in the topic input does not start the timer", async () => {
     await browser.keys(["t"]); // 快捷键 T 打开辩题编辑
-    const input = $("input");
+    const input = $("header input");
     await input.waitForDisplayed();
     // 输入框不会自动聚焦，必须点一下——这也正是现场的真实操作顺序
     await input.click();
@@ -34,12 +34,12 @@ describe("hotkey guard while typing", () => {
 
     await browser.keys(["Escape"]);
     await browser.pause(200);
-    await expect($("input")).not.toExist();
+    await expect($("header input")).not.toExist();
   });
 
   it("topic can be edited and submitted", async () => {
     await browser.keys(["t"]);
-    const input = $("input");
+    const input = $("header input");
     await input.waitForDisplayed();
     await input.click();
 
@@ -51,8 +51,9 @@ describe("hotkey guard while typing", () => {
     await input.addValue("e2e-topic");
     await browser.keys(["Enter"]); // 输入框自己吞掉 Enter 并提交
 
-    await expect($("input")).not.toExist();
-    await expect($("header button")).toHaveText("e2e-topic");
+    await expect($("header input")).not.toExist();
+    // header 里还有正方/反方两个队名按钮，限定到辩题按钮本身
+    await expect($('[data-testid="topic-button"]')).toHaveText("e2e-topic");
   });
 });
 

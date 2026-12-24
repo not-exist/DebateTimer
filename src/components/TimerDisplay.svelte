@@ -20,6 +20,7 @@
 </script>
 
 <div
+  data-testid="clock"
   class="tnum leading-none font-semibold tracking-tight transition-colors duration-200 {tone}"
   style="font-size: clamp(4rem, 22vh, 20rem)"
 >

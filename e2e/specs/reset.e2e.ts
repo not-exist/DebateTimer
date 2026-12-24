@@ -39,7 +39,7 @@ describe("full-flow reset", () => {
 
   it("confirming returns to stage 1 with a cleared, persisted state", async () => {
     await browser.keys(["t"]);
-    const input = $("input");
+    const input = $("header input");
     await input.waitForDisplayed();
     await input.click();
     // 同 hotkeys.e2e.ts：clearValue 以 blur 收尾会关编辑态并移除元素（且无 input 事件），
@@ -48,7 +48,7 @@ describe("full-flow reset", () => {
     await browser.keys(["Backspace"]);
     await input.addValue("e2e-topic");
     await browser.keys(["Enter"]); // 输入框吞掉 Enter 并提交
-    await expect($("input")).not.toExist();
+    await expect($("header input")).not.toExist();
 
     const fresh = await clockText(); // 第一环节满值
 
@@ -76,7 +76,8 @@ describe("full-flow reset", () => {
     });
     expect(idx).toBe(0);
     // 辩题在重置后保留（计划承诺：只清流程与计时，不清 match 配置）
-    await expect($("header button")).toHaveText("e2e-topic");
+    // header 里还有正方/反方两个队名按钮，限定到辩题按钮本身
+    await expect($('[data-testid="topic-button"]')).toHaveText("e2e-topic");
   });
 
   it("hotkeys are blocked while the reset dialog is open", async () => {
