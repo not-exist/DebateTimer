@@ -16,6 +16,10 @@ export const config: WebdriverIO.Config = {
   framework: "mocha",
   reporters: ["spec"],
   mochaOpts: { ui: "bdd", timeout: 120_000 },
+  // WDIO 10 默认开启严格选择器：`$()` 命中多个元素直接抛 StrictSelectorError。
+  // 显式写死为 true（9.32 的 local-runner 没这个选项，靠旧默认取第一个匹配蒙混过关，
+  // PR #90 对齐到 10.2 后才集中暴露）——别为图省事关掉它，掩盖选择器写得不精确的问题。
+  strictSelectors: true,
 
   // 全新 clone 上 src-tauri/target/debug/ 还不存在，先构建一次；
   // DBT_REBUILD_E2E=1 可强制重建（改了 Rust 侧或前端产物时用）。

@@ -39,8 +39,10 @@ describe("background preference", () => {
     await dialog.$("button=背景一").click();
     // 背景清单由构建时扫描 static/backgrounds 生成，id = 含扩展名的文件名
     expect(await persistedBackground()).toBe("背景一.jpg");
-    await expect($('[data-background-id="背景一.jpg"]')).toBeDisplayed();
-    expect(await $('[data-background-id="背景一.jpg"]').getTagName()).toBe("img");
+    // 同一 id 也挂在设置面板的选择按钮上，必须限定 img（下方 HTML 壁纸同理限定 iframe），
+    // 否则严格模式下 `$()` 多匹配抛错、非严格模式下顺序也不保证取到渲染层
+    await expect($('img[data-background-id="背景一.jpg"]')).toBeDisplayed();
+    expect(await $('img[data-background-id="背景一.jpg"]').getTagName()).toBe("img");
 
     await dialog.$("button=关闭").click();
     await browser.refresh();

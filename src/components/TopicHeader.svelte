@@ -29,6 +29,7 @@
       />
     {:else}
       <button
+        data-testid="topic-button"
         class="truncate text-2xl font-medium tracking-tight hover:text-accent"
         onclick={() => onEdit("topic")}
       >
