@@ -100,10 +100,9 @@ CI 的 PR 门禁只有一个入口 `ci.yml`，按「质量门禁 → 下游并�
 | ---------------- | ---------------------------------- | ------------------------------- |
 | `ubuntu-24.04`   | Ubuntu 24.04                       | 单测 + e2e                      |
 | `windows-2022`   | Windows 10 世代内核（Server 2022） | 单测 + e2e                      |
-| `macos-15`       | macOS 15（arm64）                  | e2e                             |
+| `macos-26`       | macOS 26（arm64）                  | e2e                             |
 | `windows-2025`   | Windows 11 世代内核（Server 2025） | 探测 e2e（main / 手动，非阻塞） |
 | `windows-11-arm` | 真 Windows 11（arm64）             | e2e                             |
-| `macos-26`       | macOS 26                           | 探测 e2e（main / 手动，非阻塞） |
 
 **已知缺口（重要）**：GitHub 托管 runner 不提供 Windows 10 / 11 的**消费者版本**镜像，除 `windows-11-arm`（字面 Win11 客户端，但 arm64）外，上表 Windows 行均为 Server SKU。因此以下项目仍需在真机上手工验收：
 

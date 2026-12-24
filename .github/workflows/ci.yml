@@ -130,7 +130,7 @@ jobs:
           # 虽然耗时最长，仍保持阻塞。
           - os: ubuntu-24.04
           - os: windows-2022
-          - os: macos-15
+          - os: macos-26
           - os: windows-11-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -262,8 +262,9 @@ jobs:
 
   # 非阻塞探测：只在 main 或手动触发时跑，跑绿若干次后再提升为阻塞行。
   # job 级 if 在矩阵展开前求值，所以必须单独成 job，不能塞进 e2e 矩阵。
+  # macOS 26 已提升为阻塞行（见 e2e 矩阵），此处只保留 windows-2025 继续探测。
   probe:
-    name: Probe · windows-2025 / macos-26
+    name: Probe · windows-2025
     needs: quality
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     continue-on-error: true
@@ -272,7 +273,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-2025, macos-26]
+        os: [windows-2025]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
