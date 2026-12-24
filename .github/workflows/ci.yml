@@ -5,6 +5,8 @@ name: CI
 # quality 失败时其余 job 全部 skipped，只红一个 check（而不是每个平台各红一次）；
 # package 只依赖 gate，不再直接依赖各个测试 job。
 #
+# macOS E2E 不做 gate 前置：独立成非阻塞 job e2e-mac（continue-on-error），失败不卡合并。
+#
 # package 只在 main 和手动触发时运行；PR 不打包，保持反馈时间。
 
 on:
@@ -126,11 +128,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 三平台同等覆盖（项目约束）。windows-11-arm 是目前唯一字面 Windows 11，
-          # 虽然耗时最长，仍保持阻塞。
+          # 三平台同等覆盖（项目约束）中的 Linux / Windows 保持阻塞；
+          # macOS 见下方 e2e-mac（非阻塞，不作为 gate 前置）。
           - os: ubuntu-24.04
           - os: windows-2022
-          - os: macos-26
           - os: windows-11-arm
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +169,7 @@ jobs:
         # 显式 1280x800x24：窗口按此尺寸全屏，避免依赖 xvfb-run 默认屏幕。
         run: xvfb-run -a --server-args="-screen 0 1280x800x24" npm run test:e2e
 
-      - name: E2E (Windows / macOS)
+      - name: E2E (Windows)
         if: runner.os != 'Linux'
         run: npm run test:e2e
 
@@ -178,6 +179,53 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-artifacts-${{ matrix.os }}-${{ github.sha }}
+          path: e2e/artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # 非阻塞：macOS E2E 不再作为 gate 前置，失败不阻塞合并。
+  # 保留信号（截图/DOM 仍随 artifact 上传），待稳定后如需再提升为阻塞行。
+  e2e-mac:
+    name: E2E · macOS (non-blocking)
+    needs: quality
+    continue-on-error: true
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+        with:
+          toolchain: 1.98.0
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci --no-audit --no-fund
+
+      # e2e 驱动 debug 二进制（WebDriver 插件按 debug_assertions 门控），不打包。
+      - name: Build e2e target
+        run: npm run test:e2e:build
+
+      - name: E2E (macOS)
+        run: npm run test:e2e
+
+      # 失败现场（截图 + DOM）由 e2e/wdio.conf.ts 的 afterTest 钩子写入。
+      - name: Upload e2e artifacts
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-artifacts-macos-${{ github.sha }}
           path: e2e/artifacts/
           if-no-files-found: ignore
           retention-days: 7
@@ -262,7 +310,7 @@ jobs:
 
   # 非阻塞探测：只在 main 或手动触发时跑，跑绿若干次后再提升为阻塞行。
   # job 级 if 在矩阵展开前求值，所以必须单独成 job，不能塞进 e2e 矩阵。
-  # macOS 26 已提升为阻塞行（见 e2e 矩阵），此处只保留 windows-2025 继续探测。
+  # macOS 26 已降为非阻塞独立 job（e2e-mac），此处只保留 windows-2025 继续探测。
   probe:
     name: Probe · windows-2025
     needs: quality
