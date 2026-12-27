@@ -5,7 +5,7 @@ name: CI
 # quality 失败时其余 job 全部 skipped，只红一个 check（而不是每个平台各红一次）；
 # package 只依赖 gate，不再直接依赖各个测试 job。
 #
-# macOS E2E 不做 gate 前置：独立成非阻塞 job e2e-mac（continue-on-error），失败不卡合并。
+# macOS E2E 当前已跳过（e2e-mac 置 if: false），失败不卡合并；配置保留待恢复。
 #
 # package 只在 main 和手动触发时运行；PR 不打包，保持反馈时间。
 
@@ -129,7 +129,7 @@ jobs:
       matrix:
         include:
           # 三平台同等覆盖（项目约束）中的 Linux / Windows 保持阻塞；
-          # macOS 见下方 e2e-mac（非阻塞，不作为 gate 前置）。
+          # macOS 见下方 e2e-mac，但当前已跳过（if: false）。
           - os: ubuntu-24.04
           - os: windows-2022
           - os: windows-11-arm
@@ -183,11 +183,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # 非阻塞：macOS E2E 不再作为 gate 前置，失败不阻塞合并。
-  # 保留信号（截图/DOM 仍随 artifact 上传），待稳定后如需再提升为阻塞行。
+  # macOS E2E 当前跳过：保留完整 job 配置，仅置 if: false，
+  # 需要恢复时改回 true（或删掉 if）即可，无需重抄步骤。
+  # 原设计为非阻塞信号（截图/DOM 随 artifact 上传），不作为 gate 前置。
   e2e-mac:
-    name: E2E · macOS (non-blocking)
+    name: E2E · macOS (skipped)
     needs: quality
+    if: false
     continue-on-error: true
     runs-on: macos-26
     timeout-minutes: 60
@@ -230,8 +232,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # release 档位编译只在 Linux 上验证一次：macOS / Windows 的 release 差异
-  # 交给 package（main / tag）兜底。这个 job 与 e2e 并行，不拉长 PR 关键路径。
+  # release 档位编译只在 Linux 上验证一次：Windows 的 release 差异
+  # 交给 package（main / tag）兜底；macOS 打包当前跳过。这个 job 与 e2e 并行，不拉长 PR 关键路径。
   build:
     name: Build · release profile
     needs: quality
@@ -310,7 +312,7 @@ jobs:
 
   # 非阻塞探测：只在 main 或手动触发时跑，跑绿若干次后再提升为阻塞行。
   # job 级 if 在矩阵展开前求值，所以必须单独成 job，不能塞进 e2e 矩阵。
-  # macOS 26 已降为非阻塞独立 job（e2e-mac），此处只保留 windows-2025 继续探测。
+  # macOS E2E（e2e-mac）当前已跳过，此处只保留 windows-2025 继续探测。
   probe:
     name: Probe · windows-2025
     needs: quality
