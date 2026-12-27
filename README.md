@@ -1,6 +1,6 @@
 # 辩论计时器（DebateTimer）
 
-跨平台（Windows / macOS / Linux）的辩论赛计时器，面向学校多媒体教室：单屏全屏、浅色简洁界面、内置多套辩论赛流程并支持自定义，提示音用 Web Audio 实时合成（不依赖任何音频文件）。
+跨平台（Windows / Linux；macOS 暂未构建）的辩论赛计时器，面向学校多媒体教室：单屏全屏、浅色简洁界面、内置多套辩论赛流程并支持自定义，提示音用 Web Audio 实时合成（不依赖任何音频文件）。
 
 ## 功能
 
@@ -73,7 +73,7 @@ npm test              # 前端单测（Vitest）
 npm run test:e2e      # 桌面 e2e（WebdriverIO，驱动真实应用窗口）
 ```
 
-e2e 走 WebdriverIO 的 **embedded provider**：WebDriver 服务跑在应用进程内，不需要外部 driver、也不需要 CrabNebula 的付费 key，Windows / macOS / Linux 同一套配置。驱动目标是 debug 二进制，`npm run test:e2e` 会在缺失时自动构建。
+e2e 走 WebdriverIO 的 **embedded provider**：WebDriver 服务跑在应用进程内，不需要外部 driver、也不需要 CrabNebula 的付费 key，Windows / Linux 同一套配置（macOS 当前跳过）。驱动目标是 debug 二进制，`npm run test:e2e` 会在缺失时自动构建。
 
 Linux 上如果没接显示器：
 
@@ -85,24 +85,24 @@ xvfb-run -a npm run test:e2e
 
 CI 的 PR 门禁只有一个入口 `ci.yml`，按「质量门禁 → 下游并行」组织：
 
-| workflow                   | 触发                                   | 作用                                                                      |
-| -------------------------- | -------------------------------------- | ------------------------------------------------------------------------- |
-| `ci.yml`                   | PR / push main / 手动                  | PR 门禁：`quality` → `test`、`e2e`、`build`、`audit` → `gate` → `package` |
-| `package.yml`              | 被 ci / release 调用                   | 四行矩阵打包（deb+AppImage / NSIS / dmg arm64 / dmg x64），上传 artifact  |
-| `audit.yml`                | 被 ci 调用 + 每周一                    | cargo-deny、`npm audit --omit=dev`、PR 依赖审查                           |
-| `release.yml`              | `v*` tag                               | 校验版本号 → 确认同 commit 的 CI 已绿 → 复用 package → 校验和 → draft     |
-| `codeql.yml`               | push/PR main + 每周一                  | rust / javascript-typescript / actions 扫描                               |
-| `dependabot-automerge.yml` | `pull_request_target`（Dependabot PR） | 开启原生 auto-merge，等 `Gate · all checks` 变绿后 squash 合并            |
+| workflow                   | 触发                                   | 作用                                                                               |
+| -------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
+| `ci.yml`                   | PR / push main / 手动                  | PR 门禁：`quality` → `test`、`e2e`、`build`、`audit` → `gate` → `package`          |
+| `package.yml`              | 被 ci / release 调用                   | 四行矩阵打包（deb+AppImage / NSIS / dmg arm64 / dmg x64），上传 artifact           |
+| `audit.yml`                | 被 ci 调用 + 每周一                    | cargo-deny、`npm audit --omit=dev`、PR 依赖审查                                    |
+| `release.yml`              | `v*` tag                               | 校验版本号 → 确认同 commit 的 CI 已绿 → 复用 package（macOS 跳过）→ 校验和 → draft |
+| `codeql.yml`               | push/PR main + 每周一                  | rust / javascript-typescript / actions 扫描                                        |
+| `dependabot-automerge.yml` | `pull_request_target`（Dependabot PR） | 开启原生 auto-merge，等 `Gate · all checks` 变绿后 squash 合并                     |
 
-`quality` 跑格式、类型检查、前端构建、rustfmt、clippy；任何一步失败，下游 job 显示 skipped，只亮一个红灯，不会每个平台各红一次。`test` / `e2e` / `build` / `audit` 全部汇入一个 `gate` job，`package` 只依赖 `gate`；`protect-main` ruleset 也只需要要求这一个 check。macOS 的 e2e 不做 gate 前置：它作为独立的非阻塞 job `e2e-mac`（`continue-on-error`）单独跑，失败不卡合并，仅作为信号保留。发布时 `release.yml` 另有同款 gate，直接查 Actions API 确认同 commit 的 CI 已绿，不重复跑测试。`build` 在 Linux 上做一次 release 档位编译（不打包）；`package` 在 main、手动触发和 tag 发布时运行。e2e 失败时会把截图和页面 DOM 传到 run 的 Artifacts。
+`quality` 跑格式、类型检查、前端构建、rustfmt、clippy；任何一步失败，下游 job 显示 skipped，只亮一个红灯，不会每个平台各红一次。`test` / `e2e` / `build` / `audit` 全部汇入一个 `gate` job，`package` 只依赖 `gate`；`protect-main` ruleset 也只需要要求这一个 check。macOS 的 e2e 当前已跳过：原设计作为独立非阻塞 job `e2e-mac`（`continue-on-error`，`if: false`）保留配置、待恢复，失败不卡合并，仅作为信号保留。发布时 `release.yml` 另有同款 gate，直接查 Actions API 确认同 commit 的 CI 已绿，不重复跑测试。`build` 在 Linux 上做一次 release 档位编译（不打包）；`package` 在 main、手动触发和 tag 发布时运行。e2e 失败时会把截图和页面 DOM 传到 run 的 Artifacts。
 
-| CI runner        | 对应的真实环境                     | 跑什么                                                  |
-| ---------------- | ---------------------------------- | ------------------------------------------------------- |
-| `ubuntu-24.04`   | Ubuntu 24.04                       | 单测 + e2e（阻塞）                                      |
-| `windows-2022`   | Windows 10 世代内核（Server 2022） | 单测 + e2e（阻塞）                                      |
-| `windows-11-arm` | 真 Windows 11（arm64）             | e2e（阻塞）                                             |
-| `macos-26`       | macOS 26（arm64）                  | e2e（**非阻塞**，独立 job `e2e-mac`，不在 `gate` 前置） |
-| `windows-2025`   | Windows 11 世代内核（Server 2025） | 探测 e2e（main / 手动，非阻塞）                         |
+| CI runner        | 对应的真实环境                     | 跑什么                                                          |
+| ---------------- | ---------------------------------- | --------------------------------------------------------------- |
+| `ubuntu-24.04`   | Ubuntu 24.04                       | 单测 + e2e（阻塞）                                              |
+| `windows-2022`   | Windows 10 世代内核（Server 2022） | 单测 + e2e（阻塞）                                              |
+| `windows-11-arm` | 真 Windows 11（arm64）             | e2e（阻塞）                                                     |
+| `macos-26`       | macOS 26（arm64）                  | e2e（**已跳过**，job `e2e-mac` 置 `if: false`，配置保留待恢复） |
+| `windows-2025`   | Windows 11 世代内核（Server 2025） | 探测 e2e（main / 手动，非阻塞）                                 |
 
 **已知缺口（重要）**：GitHub 托管 runner 不提供 Windows 10 / 11 的**消费者版本**镜像，除 `windows-11-arm`（字面 Win11 客户端，但 arm64）外，上表 Windows 行均为 Server SKU。因此以下项目仍需在真机上手工验收：
 

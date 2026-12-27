@@ -1,7 +1,7 @@
 name: Release
 
 # 只在 v* tag 上发布，产物由 package.yml 构建（与 main / PR 同一条路径）。
-# 流程：校验版本号 → 确认同 commit 的 CI 已绿 → 四行矩阵打包 → 汇总 artifact + 校验和 → 建 draft release。
+# 流程：校验版本号 → 确认同 commit 的 CI 已绿 → 矩阵打包（macOS 行跳过）→ 汇总 artifact + 校验和 → 建 draft release。
 # 发布前 draft 需人工确认；重跑本 workflow 不会重复建 release（softprops 覆盖同名）。
 
 on:
