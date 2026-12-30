@@ -5,8 +5,8 @@ name: Dependency audit
 #   npm audit        只查生产依赖（devDependencies 不进入安装包）
 #   dependency-review 只看 PR 新增的依赖及其许可证/漏洞
 #
-# 由 ci.yml 以 workflow_call 调用（PR 上生效）；每周一定时重跑，
-# 以便在"没有代码改动"时也能发现新披露的 CVE。
+# 由 ci.yml 以 workflow_call 调用：PR 仅在依赖文件变化时调用，main / 手动始终调用；
+# 每周一定时直接重跑，以便在"没有代码改动"时也能发现新披露的 CVE。
 
 on:
   workflow_call:
