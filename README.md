@@ -85,16 +85,16 @@ xvfb-run -a npm run test:e2e
 
 CI 的 PR 门禁只有一个入口 `ci.yml`，按「质量门禁 → 下游并行」组织：
 
-| workflow                   | 触发                                   | 作用                                                                               |
-| -------------------------- | -------------------------------------- | ---------------------------------------------------------------------------------- |
-| `ci.yml`                   | PR / push main / 手动                  | PR 门禁：`quality` → `test`、`e2e`、`build`、`audit` → `gate` → `package`          |
-| `package.yml`              | 被 ci / release 调用                   | 四行矩阵打包（deb+AppImage / NSIS / dmg arm64 / dmg x64），上传 artifact           |
-| `audit.yml`                | 被 ci 调用 + 每周一                    | cargo-deny、`npm audit --omit=dev`、PR 依赖审查                                    |
-| `release.yml`              | `v*` tag                               | 校验版本号 → 确认同 commit 的 CI 已绿 → 复用 package（macOS 跳过）→ 校验和 → draft |
-| `codeql.yml`               | push/PR main + 每周一                  | rust / javascript-typescript / actions 扫描                                        |
-| `dependabot-automerge.yml` | `pull_request_target`（Dependabot PR） | 开启原生 auto-merge，等 `Gate · all checks` 变绿后 squash 合并                     |
+| workflow                   | 触发                                   | 作用                                                                                      |
+| -------------------------- | -------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `ci.yml`                   | PR / push main / 手动                  | PR 门禁：`quality` → `test`、`e2e`、`build`、`audit` → `gate` → `package`                 |
+| `package.yml`              | 被 ci / release 调用                   | 四行矩阵打包（deb+AppImage / NSIS / dmg arm64 / dmg x64），上传 artifact                  |
+| `audit.yml`                | 被 ci 调用 + 每周一                    | cargo-deny、`npm audit --omit=dev`、PR 依赖审查；PR 仅依赖变更时运行，main / 手动始终运行 |
+| `release.yml`              | `v*` tag                               | 校验版本号 → 确认同 commit 的 CI 已绿 → 复用 package（macOS 跳过）→ 校验和 → draft        |
+| `codeql.yml`               | push/PR main + 每周一                  | rust / javascript-typescript / actions 扫描                                               |
+| `dependabot-automerge.yml` | `pull_request_target`（Dependabot PR） | 开启原生 auto-merge，等 `Gate · all checks` 变绿后 squash 合并                            |
 
-`quality` 跑格式、类型检查、前端构建、rustfmt、clippy；任何一步失败，下游 job 显示 skipped，只亮一个红灯，不会每个平台各红一次。`test` / `e2e` / `build` / `audit` 全部汇入一个 `gate` job，`package` 只依赖 `gate`；`protect-main` ruleset 也只需要要求这一个 check。macOS 的 e2e 当前已跳过：原设计作为独立非阻塞 job `e2e-mac`（`continue-on-error`，`if: false`）保留配置、待恢复，失败不卡合并，仅作为信号保留。发布时 `release.yml` 另有同款 gate，直接查 Actions API 确认同 commit 的 CI 已绿，不重复跑测试。`build` 在 Linux 上做一次 release 档位编译（不打包）；`package` 在 main、手动触发和 tag 发布时运行。e2e 失败时会把截图和页面 DOM 传到 run 的 Artifacts。
+`quality` 跑格式、类型检查、前端构建、rustfmt、clippy；任何一步失败，下游 job 显示 skipped，只亮一个红灯，不会每个平台各红一次。`test` / `e2e` / `build` / `audit` 汇入一个 `gate` job，`package` 只依赖 `gate`；PR 没有 npm / Cargo 依赖文件变化时，`audit` 预期 skipped 且不阻断 gate，main / 手动触发始终要求 audit 成功；`protect-main` ruleset 也只需要要求这一个 check。macOS 的 e2e 当前已跳过：原设计作为独立非阻塞 job `e2e-mac`（`continue-on-error`，`if: false`）保留配置、待恢复，失败不卡合并，仅作为信号保留。发布时 `release.yml` 另有同款 gate，直接查 Actions API 确认同 commit 的 CI 已绿，不重复跑测试。`build` 在 Linux 上做一次 release 档位编译（不打包）；`package` 在 main、手动触发和 tag 发布时运行。e2e 失败时会把截图和页面 DOM 传到 run 的 Artifacts。
 
 | CI runner        | 对应的真实环境                     | 跑什么                                                          |
 | ---------------- | ---------------------------------- | --------------------------------------------------------------- |

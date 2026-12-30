@@ -2,7 +2,9 @@ name: CI
 
 # 唯一 PR 门禁。质量门禁跑在最前面，下游按需并行，最后汇总到 gate：
 #   quality → test / e2e / build / audit → gate → package
-# quality 失败时其余 job 全部 skipped，只红一个 check（而不是每个平台各红一次）；
+# PR 只在 npm / Cargo 依赖 manifest 或 lockfile 发生变化时运行 audit；
+# main 和手动触发始终运行 audit。Quality 中的 dependency_changes step 比较 PR 与 base。
+# quality 失败时测试 / e2e / build / audit 等下游 job skipped，只红一个 check（而不是每个平台各红一次）；
 # package 只依赖 gate，不再直接依赖各个测试 job。
 #
 # macOS E2E 当前已跳过（e2e-mac 置 if: false），失败不卡合并；配置保留待恢复。
@@ -31,10 +33,48 @@ jobs:
     name: Quality · format, types, lint
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    outputs:
+      dependencies_changed: ${{ steps.dependency_changes.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      # 在 Quality 中完成依赖探测，避免增加一个仅用于输出的独立 job。
+      - name: Detect dependency changes
+        id: dependency_changes
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" != "pull_request" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ -z "$BASE_SHA" || -z "$HEAD_SHA" ]]; then
+            echo "::error::Unable to determine PR base/head SHA"
+            exit 1
+          fi
+
+          # npm 与 Cargo 的 manifest / lockfile 都算依赖变更。
+          # 三点 diff 只保留 PR 相对于 base 的改动，deleted 文件也会被发现。
+          changed_files="$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- \
+            package.json \
+            package-lock.json \
+            src-tauri/Cargo.toml \
+            src-tauri/Cargo.lock)"
+          if [[ -n "$changed_files" ]]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Dependency files changed:"
+            echo "$changed_files"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No dependency files changed; dependency audit will be skipped."
+          fi
 
       - uses: ./.github/actions/linux-deps
 
@@ -270,6 +310,14 @@ jobs:
   audit:
     name: Dependency audit
     needs: quality
+    # Quality 必须成功；PR 还要求 Quality 输出的依赖探测结果为 true。
+    # 非 PR 直接由 Quality 输出 true，main / 手动触发因此始终要求审计。
+    if: >-
+      needs.quality.result == 'success' &&
+      (
+        github.event_name != 'pull_request' ||
+        needs.quality.outputs.dependencies_changed == 'true'
+      )
     permissions:
       contents: read
       pull-requests: write
@@ -277,6 +325,7 @@ jobs:
 
   # 汇总门禁：所有测试/审计 job 的出口。package 只依赖这一个 job，
   # branch protection 也只需要勾这一个 check——以后增删平台不改 required 列表。
+  # PR 没有依赖变化时，audit 的 skipped 属于预期结果，不计入失败。
   gate:
     name: Gate · all checks
     needs: [quality, test, e2e, build, audit]
@@ -288,10 +337,21 @@ jobs:
       - name: Require every upstream job to succeed
         env:
           NEEDS: ${{ toJSON(needs) }}
+          AUDIT_REQUIRED: ${{ github.event_name != 'pull_request' || needs.quality.outputs.dependencies_changed == 'true' }}
         run: |
           set -euo pipefail
           echo "$NEEDS"
-          failed="$(jq -r '[to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"] | join(", ")' <<<"$NEEDS")"
+          failed="$(jq -r \
+            --argjson audit_required "$AUDIT_REQUIRED" '
+              def ignored:
+                .key == "audit" and .value.result == "skipped" and $audit_required == false;
+              [
+                to_entries[]
+                | select(.value.result != "success" and (ignored | not))
+                | "\(.key)=\(.value.result)"
+              ]
+              | join(", ")
+            ' <<<"$NEEDS")"
           if [ -n "$failed" ]; then
             echo "::error::required jobs did not succeed: $failed"
             exit 1
