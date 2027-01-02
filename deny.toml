@@ -1,8 +1,9 @@
-# cargo-deny 规则：依赖审计（CI 的 audit workflow 使用）。
+# cargo-deny rules: dependency auditing (run by the CI audit workflow).
 #
-# 许可证白名单按 `cargo metadata` 的实际取值整理，主要是 MIT / Apache-2.0 及其
-# SPDX 组合，另有 MPL-2.0（cssparser、selectors）、Unicode-3.0（icu_*）、
-# BSL-1.0（clipboard-win、error-code）等宽松许可证。
+# The license allowlist follows the actual values reported by `cargo metadata`:
+# mostly MIT / Apache-2.0 and their SPDX combinations, plus permissive licenses
+# such as MPL-2.0 (cssparser, selectors), Unicode-3.0 (icu_*), BSL-1.0
+# (clipboard-win, error-code) and similar.
 
 [advisories]
 yanked = "warn"
@@ -28,7 +29,8 @@ allow = [
   "Zlib",
 ]
 
-# 本仓库自身是 GPL-3.0，不在上面的宽松白名单里，单独放行。
+# This repository itself is GPL-3.0, which is not in the permissive allowlist
+# above, so it is allowed separately.
 [[licenses.exceptions]]
 name = "tauri-app"
 allow = ["GPL-3.0-only"]
@@ -41,5 +43,6 @@ wildcards = "allow"
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-# 当前依赖图里没有 git 来源的 crate（wdio 插件已改为从 crates.io 发布
+# There are no git-sourced crates in the current dependency graph (the wdio
+# plugins are published on crates.io)
 allow-git = []

@@ -1,15 +1,20 @@
 name: CI
 
-# 唯一 PR 门禁。质量门禁跑在最前面，下游按需并行，最后汇总到 gate：
+# The single PR gate. Quality runs first, downstream jobs run in parallel as needed,
+# and everything funnels into gate:
 #   quality → test / e2e / build / audit → gate → package
-# PR 只在 npm / Cargo 依赖 manifest 或 lockfile 发生变化时运行 audit；
-# main 和手动触发始终运行 audit。Quality 中的 dependency_changes step 比较 PR 与 base。
-# quality 失败时测试 / e2e / build / audit 等下游 job skipped，只红一个 check（而不是每个平台各红一次）；
-# package 只依赖 gate，不再直接依赖各个测试 job。
+# PRs run audit only when an npm / Cargo dependency manifest or lockfile changes;
+# main and manual runs always run audit. The dependency_changes step in quality
+# compares the PR against its base.
+# If quality fails, the downstream test / e2e / build / audit jobs are skipped, so
+# only one check turns red instead of one per platform.
+# package depends only on gate and no longer on the individual test jobs.
 #
-# macOS E2E 当前已跳过（e2e-mac 置 if: false），失败不卡合并；配置保留待恢复。
+# macOS E2E is currently skipped (e2e-mac has if: false); its failure does not block
+# merges and the configuration is kept for when it comes back.
 #
-# package 只在 main 和手动触发时运行；PR 不打包，保持反馈时间。
+# package only runs on main and on manual dispatch; PRs do not build installers, which
+# keeps feedback fast.
 
 on:
   pull_request:
@@ -41,7 +46,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # 在 Quality 中完成依赖探测，避免增加一个仅用于输出的独立 job。
+      # Dependency detection lives in quality to avoid a separate job that only
+      # produces an output.
       - name: Detect dependency changes
         id: dependency_changes
         shell: bash
@@ -60,8 +66,9 @@ jobs:
             exit 1
           fi
 
-          # npm 与 Cargo 的 manifest / lockfile 都算依赖变更。
-          # 三点 diff 只保留 PR 相对于 base 的改动，deleted 文件也会被发现。
+          # Both npm and Cargo manifests / lockfiles count as dependency changes.
+          # A three-dot diff keeps only changes relative to the base, so deleted
+          # files are detected too.
           changed_files="$(git diff --name-only "${BASE_SHA}...${HEAD_SHA}" -- \
             package.json \
             package-lock.json \
@@ -86,22 +93,23 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # 最便宜的门禁放最前面：格式问题不应该等 5 分钟才报。
+      # Cheapest gate first: formatting problems should not take 5 minutes to surface.
       - name: Format (Prettier)
         run: npm run format:check
 
       - name: Typecheck (svelte-check)
         run: npm run check
 
-      # 必须早于所有 Rust 命令：tauri-codegen 展开 generate_context! 时
-      # 会检查 tauri.conf.json 的 frontendDist（../build）是否存在，缺失直接 panic。
+      # Must run before any Rust command: when tauri-codegen expands
+      # generate_context! it checks that frontendDist (../build) in tauri.conf.json
+      # exists and panics if it is missing.
       - name: Build frontend
         run: npm run build
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          # rust-toolchain.toml 是本地唯一事实来源；这里显式写同一个版本，
-          # 因为该 action 不会读仓库里的 toolchain 文件。
+          # rust-toolchain.toml is the single source of truth locally; the version is
+          # repeated here because this action does not read the repo toolchain file.
           toolchain: 1.98.0
           components: rustfmt, clippy
 
@@ -149,7 +157,7 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # cargo test 同样需要 build/：tauri::generate_context! 在编译期展开。
+      # cargo test needs build/ as well: tauri::generate_context! expands at compile time.
       - name: Build frontend
         run: npm run build
 
@@ -168,8 +176,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # 三平台同等覆盖（项目约束）中的 Linux / Windows 保持阻塞；
-          # macOS 见下方 e2e-mac，但当前已跳过（if: false）。
+          # Linux / Windows stay blocking for equal coverage across the three
+          # platforms (a project constraint); macOS lives in e2e-mac below but is
+          # currently skipped (if: false).
           - os: ubuntu-24.04
           - os: windows-2022
           - os: windows-11-arm
@@ -200,20 +209,23 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # e2e 驱动 debug 二进制（WebDriver 插件按 debug_assertions 门控），不打包。
+      # e2e drives the debug binary (the WebDriver plugin is gated on
+      # debug_assertions); nothing is bundled.
       - name: Build e2e target
         run: npm run test:e2e:build
 
       - name: E2E (Linux, virtual display)
         if: runner.os == 'Linux'
-        # 显式 1280x800x24：窗口按此尺寸全屏，避免依赖 xvfb-run 默认屏幕。
+        # Explicit 1280x800x24: the window goes fullscreen at this size, so the run
+        # does not depend on the xvfb-run default screen.
         run: xvfb-run -a --server-args="-screen 0 1280x800x24" npm run test:e2e
 
       - name: E2E (Windows)
         if: runner.os != 'Linux'
         run: npm run test:e2e
 
-      # 失败现场（截图 + DOM）由 e2e/wdio.conf.ts 的 afterTest 钩子写入。
+      # Failure artifacts (screenshot + DOM) are written by the afterTest hook in
+      # e2e/wdio.conf.ts.
       - name: Upload e2e artifacts
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -223,9 +235,11 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # macOS E2E 当前跳过：保留完整 job 配置，仅置 if: false，
-  # 需要恢复时改回 true（或删掉 if）即可，无需重抄步骤。
-  # 原设计为非阻塞信号（截图/DOM 随 artifact 上传），不作为 gate 前置。
+  # macOS E2E is currently skipped: the full job definition is kept and only
+  # if: false is set. Switch it back to true (or drop the if) to restore it, no need
+  # to copy the steps again.
+  # It was designed as a non-blocking signal (screenshots / DOM uploaded as
+  # artifacts) and never a prerequisite of gate.
   e2e-mac:
     name: E2E · macOS (skipped)
     needs: quality
@@ -255,14 +269,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # e2e 驱动 debug 二进制（WebDriver 插件按 debug_assertions 门控），不打包。
+      # e2e drives the debug binary (the WebDriver plugin is gated on
+      # debug_assertions); nothing is bundled.
       - name: Build e2e target
         run: npm run test:e2e:build
 
       - name: E2E (macOS)
         run: npm run test:e2e
 
-      # 失败现场（截图 + DOM）由 e2e/wdio.conf.ts 的 afterTest 钩子写入。
+      # Failure artifacts (screenshot + DOM) are written by the afterTest hook in
+      # e2e/wdio.conf.ts.
       - name: Upload e2e artifacts
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -272,8 +288,9 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-  # release 档位编译只在 Linux 上验证一次：Windows 的 release 差异
-  # 交给 package（main / tag）兜底；macOS 打包当前跳过。这个 job 与 e2e 并行，不拉长 PR 关键路径。
+  # The release profile is compiled once, on Linux only: Windows release differences
+  # are covered by package (main / tag) and macOS packaging is currently skipped.
+  # This job runs in parallel with e2e and does not lengthen the PR critical path.
   build:
     name: Build · release profile
     needs: quality
@@ -302,16 +319,16 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # --no-bundle 跳过安装包打包：这里只证明 release profile 能编过。
-      # 真正的 msi / dmg / deb 由 package.yml 产出。
+      # --no-bundle skips installer packaging: this only proves the release profile
+      # compiles. The real msi / dmg / deb artifacts come from package.yml.
       - name: Build (release profile, no bundling)
         run: npm run tauri -- build --no-bundle
 
   audit:
     name: Dependency audit
     needs: quality
-    # Quality 必须成功；PR 还要求 Quality 输出的依赖探测结果为 true。
-    # 非 PR 直接由 Quality 输出 true，main / 手动触发因此始终要求审计。
+    # quality must succeed; for PRs the dependency detection output must also be true.
+    # Outside PRs quality always reports true, so main / manual runs always audit.
     if: >-
       needs.quality.result == 'success' &&
       (
@@ -323,13 +340,16 @@ jobs:
       pull-requests: write
     uses: ./.github/workflows/audit.yml
 
-  # 汇总门禁：所有测试/审计 job 的出口。package 只依赖这一个 job，
-  # branch protection 也只需要勾这一个 check——以后增删平台不改 required 列表。
-  # PR 没有依赖变化时，audit 的 skipped 属于预期结果，不计入失败。
+  # Aggregated gate: the exit point for every test / audit job. package depends only
+  # on this job, so branch protection needs to require exactly one check and adding or
+  # removing platforms never touches the required list.
+  # When a PR has no dependency changes, audit being skipped is expected and does not
+  # count as a failure.
   gate:
     name: Gate · all checks
     needs: [quality, test, e2e, build, audit]
-    # 即使上游失败也要运行，才能把失败原因汇总成一条清晰的 gate 报错。
+    # Run even when upstream jobs failed, so the reason can be summarized into one
+    # clear gate error.
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -370,9 +390,11 @@ jobs:
       artifact_prefix: DebateTimer
       upload_artifacts: true
 
-  # 非阻塞探测：只在 main 或手动触发时跑，跑绿若干次后再提升为阻塞行。
-  # job 级 if 在矩阵展开前求值，所以必须单独成 job，不能塞进 e2e 矩阵。
-  # macOS E2E（e2e-mac）当前已跳过，此处只保留 windows-2025 继续探测。
+  # Non-blocking probe: runs only on main or manual dispatch, to be promoted to a
+  # blocking row after a few green runs.
+  # A job-level if is evaluated before the matrix expands, so this has to be its own
+  # job and cannot be folded into the e2e matrix.
+  # macOS E2E (e2e-mac) is currently skipped, so only windows-2025 keeps probing here.
   probe:
     name: Probe · windows-2025
     needs: quality

@@ -1,11 +1,13 @@
 name: CodeQL
 
-# Rust / TypeScript / GitHub Actions 三语言扫描。
-# 三种语言都用 build-mode: none（只读源码，不编译），因此不需要 webkit2gtk 等系统库，
-# 也不需要 npm ci —— 这让扫描保持在 10 分钟以内。
+# Scans Rust / TypeScript / GitHub Actions.
+# All three languages use build-mode: none (source only, never compiled), so no system
+# libraries such as webkit2gtk are needed and no npm ci is required — that keeps a scan
+# under 10 minutes.
 #
-# 加 actions 语言是为了查 workflow 注入和未固定 SHA 的 action，
-# 它不吃 path filters，所以单独一行且不传 config-file。
+# The actions language is included to catch workflow injection and actions pinned to
+# moving tags. It ignores path filters, which is why it is a separate matrix row that
+# does not pass config-file.
 
 on:
   push:

@@ -1,17 +1,21 @@
 name: Package
 
-# 可复用工作流：矩阵产出安装包，上传为 workflow artifact。
-# 调用方：ci.yml（main / 手动 / PR 贴 ci:package 标签）与 release.yml（v* tag）。
+# Reusable workflow: a matrix produces the installers and uploads them as workflow
+# artifacts.
+# Callers: ci.yml (main / manual / PRs labelled ci:package) and release.yml (v* tags).
 #
-# 只负责打包，不创建 release；发布由 release.yml 汇总所有 artifact 统一处理。
-# 这样 tag 发布可以重跑，且和 main 上验过的构建路径完全一致。
+# It only packages and never creates a release; publishing is handled centrally by
+# release.yml once every artifact is collected.
+# That way a tag release can be re-run and follows exactly the build path validated on
+# main.
 #
-# macOS 两行保留在独立 job bundle-macos 里，仅置 job 级 if: false 当前跳过、未删除；
-# 需要恢复 macOS 打包时，把该 if 改回 true（或删掉）即可，无需重抄步骤。
-# 之所以独立成 job：job 级 if 在矩阵展开前求值、不能引用 matrix 上下文
-# （在 job 级 if 里写矩阵行内标记会被 GitHub 直接拒收，报 Unrecognized
-# named-value: 'matrix'），无法靠行内标记让单个矩阵组合跳过——与 ci.yml 的
-# e2e-mac 同理。
+# The two macOS rows live in the separate bundle-macos job, currently skipped with a
+# job-level if: false rather than deleted; to restore macOS packaging set that if back
+# to true (or drop it), no need to copy the steps again.
+# Why a separate job: a job-level if is evaluated before the matrix expands and cannot
+# reference the matrix context (a matrix marker in a job-level if is rejected by GitHub
+# with Unrecognized named-value: 'matrix'), so individual matrix combinations cannot be
+# skipped that way — same situation as e2e-mac in ci.yml.
 
 on:
   workflow_call:
@@ -54,8 +58,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # ubuntu-22.04 是 Linux 产物的基线：glibc 2.35，能覆盖 22.04 及以上的发行版。
-          # 注意 e2e 跑在 24.04，与该行不是同一镜像。
+          # ubuntu-22.04 is the baseline for Linux artifacts: glibc 2.35 covers 22.04
+          # and newer distributions.
+          # Note that e2e runs on 24.04, a different image from this row.
           - label: linux-x86_64
             os: ubuntu-22.04
             args: "--bundles deb,appimage"
@@ -63,15 +68,16 @@ jobs:
             patterns: |
               src-tauri/target/release/bundle/deb/*.deb
               src-tauri/target/release/bundle/appimage/*.AppImage
-          # WiX/MSI 不支持非 ASCII productName，Windows 只出 NSIS。
+          # WiX/MSI does not support a non-ASCII productName, so Windows only ships NSIS.
           - label: windows-x64
             os: windows-2022
             args: "--bundles nsis"
             rust_targets: ""
             patterns: |
               src-tauri/target/release/bundle/nsis/*.exe
-          # macOS 两行当前跳过：完整配置保留在下方独立的 bundle-macos job 里
-          # （job 级 if: false），不要挪回这里再靠行内标记跳过，理由见文件头注释。
+          # The two macOS rows are currently skipped: the full configuration is kept in
+          # the separate bundle-macos job below (job-level if: false). Do not move them
+          # back here and skip them with a matrix marker; see the header comment.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -97,12 +103,14 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # 刻意不用 tauri-action：它把构建和发布耦合在一起，而这里只需要打包。
-      # 通过 npm 脚本调用 CLI，bash 与 pwsh 下是同一条命令。
+      # tauri-action is deliberately not used: it couples building and publishing,
+      # while all this job needs is packaging.
+      # Going through the npm script keeps one command for both bash and pwsh.
       - name: Build installers
         run: npm run tauri -- build ${{ matrix.args }}
 
-      # 保留旧发布里的便携版 exe（免安装，教室机器直接拷走）。
+      # Keep the portable exe from the old releases (no install needed; classroom
+      # machines can just copy it over).
       - name: Add portable exe (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -120,10 +128,12 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  # macOS 打包当前跳过：保留完整 job 配置，仅置 if: false，
-  # 需要恢复时改回 true（或删掉 if）即可，无需重抄步骤。
-  # 独立成 job 是因为 job 级 if 在矩阵展开前求值，无法按矩阵行跳过
-  # （见文件头注释）；steps 与 bundle 保持一致，恢复时两边同步即可。
+  # macOS packaging is currently skipped: the full job definition is kept and only
+  # if: false is set. Set it back to true (or drop the if) to restore it, no need to
+  # copy the steps again.
+  # It is a separate job because a job-level if is evaluated before the matrix expands
+  # and cannot skip individual matrix rows (see the header comment); steps stay in sync
+  # with bundle, so update both when restoring.
   bundle-macos:
     name: Bundle · ${{ matrix.label }}
     if: false
@@ -170,12 +180,14 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # 刻意不用 tauri-action：它把构建和发布耦合在一起，而这里只需要打包。
-      # 通过 npm 脚本调用 CLI，bash 与 pwsh 下是同一条命令。
+      # tauri-action is deliberately not used: it couples building and publishing,
+      # while all this job needs is packaging.
+      # Going through the npm script keeps one command for both bash and pwsh.
       - name: Build installers
         run: npm run tauri -- build ${{ matrix.args }}
 
-      # 保留旧发布里的便携版 exe（免安装，教室机器直接拷走）。
+      # Keep the portable exe from the old releases (no install needed; classroom
+      # machines can just copy it over).
       - name: Add portable exe (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
