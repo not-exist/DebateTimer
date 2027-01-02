@@ -1,7 +1,8 @@
 name: CodeQL configuration
 
-# 只扫源码与配置，跳过构建产物和体积大的静态资源。
-# actions 语言不支持 path filters，那个矩阵行不传本文件。
+# Only scan sources and configuration; skip build output and large static assets.
+# The `actions` language does not support path filters, so that matrix row does not
+# pass this file.
 paths-ignore:
   - build
   - .svelte-kit

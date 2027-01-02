@@ -1,9 +1,11 @@
 name: Linux system dependencies
 description: Install the system packages Tauri 2 needs to compile on Ubuntu runners.
 
-# 四个 job（quality / test / e2e / package）共用同一份依赖清单，
-# 避免某条流水线漏装库、在编译 Rust 依赖图时才报 pkg-config 找不到。
-# 不需要 webkit2gtk-driver：e2e 用 embedded provider，WebDriver 服务在应用进程内。
+# Four jobs (quality / test / e2e / package) share this single dependency list so no
+# pipeline can forget a library and only fail later with pkg-config errors while
+# compiling the Rust dependency graph.
+# webkit2gtk-driver is not needed: e2e uses the embedded provider, so the WebDriver
+# server lives inside the application process.
 
 inputs:
   xvfb:
@@ -18,8 +20,9 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        # apt 在托管 runner 上偶发挂死（镜像抖动），曾把一个 job 卡在 apt 步骤 20 分钟。
-        # 用 Acquire::Retries + timeout 兜底，失败后整体重试，最多 3 次。
+        # apt occasionally hangs on hosted runners (image flakiness) and once left a
+        # job stuck in this step for 20 minutes. Guard with Acquire::Retries + timeout
+        # and retry the whole command up to 3 times.
         ARGS="-o Acquire::Retries=3 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30"
         updated=0
         for attempt in 1 2 3; do

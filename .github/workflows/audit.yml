@@ -1,12 +1,13 @@
 name: Dependency audit
 
-# 依赖审计：三个维度，互不阻塞。
-#   cargo-deny       Rust 依赖的 advisory / 许可证 / 来源 / 重复版本
-#   npm audit        只查生产依赖（devDependencies 不进入安装包）
-#   dependency-review 只看 PR 新增的依赖及其许可证/漏洞
+# Dependency auditing in three independent dimensions that do not block each other:
+#   cargo-deny        advisories / licenses / sources / duplicate versions for Rust
+#   npm audit         production dependencies only (devDependencies never ship)
+#   dependency-review only the dependencies a PR adds, plus their licenses / CVEs
 #
-# 由 ci.yml 以 workflow_call 调用：PR 仅在依赖文件变化时调用，main / 手动始终调用；
-# 每周一定时直接重跑，以便在"没有代码改动"时也能发现新披露的 CVE。
+# Called by ci.yml through workflow_call: PRs call it only when dependency files
+# change, while main / manual runs always call it. It also reruns on a weekly schedule
+# so newly disclosed CVEs are caught even when no code changed.
 
 on:
   workflow_call:
@@ -28,8 +29,9 @@ jobs:
         with:
           persist-credentials: false
 
-      # 规则在仓库根的 deny.toml：许可证白名单、git 来源白名单（wdio 插件）。
-      # 不编译项目，只读 Cargo.lock 与依赖元数据。
+      # Rules live in deny.toml at the repository root: license allowlist and git
+      # source allowlist (wdio plugins).
+      # Nothing is compiled; it only reads Cargo.lock and the dependency metadata.
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check advisories bans sources licenses
@@ -53,8 +55,10 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci --no-audit --no-fund
 
-      # 只查生产依赖：Tauri 应用运行时只有 3 个 @tauri-apps 包。
-      # devDependencies 的告警交给 Dependabot，不在此处阻断（历史上全是 dev-only 传递依赖）。
+      # Production dependencies only: a Tauri app only ships the 3 @tauri-apps
+      # packages at runtime.
+      # devDependencies advisories are left to Dependabot and do not block here (they
+      # have historically all been dev-only transitive dependencies).
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 

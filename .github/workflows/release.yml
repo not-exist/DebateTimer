@@ -1,8 +1,11 @@
 name: Release
 
-# 只在 v* tag 上发布，产物由 package.yml 构建（与 main / PR 同一条路径）。
-# 流程：校验版本号 → 确认同 commit 的 CI 已绿 → 矩阵打包（macOS 行跳过）→ 汇总 artifact + 校验和 → 建 draft release。
-# 发布前 draft 需人工确认；重跑本 workflow 不会重复建 release（softprops 覆盖同名）。
+# Publishes on v* tags only; the artifacts are built by package.yml (the same path used
+# on main / PRs).
+# Flow: verify the version → confirm CI for the same commit is green → matrix packaging
+# (macOS row skipped) → collect artifacts + checksums → create a draft release.
+# A human confirms the draft before publishing; re-running this workflow does not create
+# duplicate releases (softprops overwrites same-named assets).
 
 on:
   push:
@@ -25,8 +28,10 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # tag / package.json / tauri.conf.json 三处版本必须一致，否则拒绝发布。
-      # 这一步能挡住「tag 打了但忘了改版本号」这类最常见的发布事故。
+      # The tag / package.json / tauri.conf.json versions must all match, otherwise the
+      # release is refused.
+      # This blocks the most common release accident: tagging but forgetting to bump the
+      # version.
       - name: Check tag matches manifests
         env:
           TAG: ${{ github.ref_name }}
@@ -41,9 +46,10 @@ jobs:
             exit 1
           fi
 
-  # 发布门禁（HHHOJ 的 test-gate 模式）：tag 可以由任何有权限的人打，
-  # 但只有同 commit 的 CI 已经全绿才允许打包发布。
-  # 直接查 Actions API，不重复跑一遍测试。
+  # Release gate (the test-gate pattern from HHHOJ): anyone with permissions can push a
+  # tag, but packaging and publishing only happen when CI for the same commit is fully
+  # green.
+  # It queries the Actions API directly instead of running the tests again.
   gate:
     name: Gate · CI green for commit
     runs-on: ubuntu-24.04
